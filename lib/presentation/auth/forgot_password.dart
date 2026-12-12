@@ -1,165 +1,48 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'auth_components.dart';
 
 class ForgotPasswordPage extends StatefulWidget {
   const ForgotPasswordPage({super.key});
-
   @override
   State<ForgotPasswordPage> createState() => _ForgotPasswordPageState();
 }
 
 class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
-  final _emailController = TextEditingController();
-  bool _isLoading = false;
+  final _email = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  bool _loading = false;
+  @override
+  void dispose() { _email.dispose(); super.dispose(); }
 
-  Future<void> _resetPassword() async {
-    setState(() => _isLoading = true);
+  Future<void> _sendReset() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _loading = true);
     try {
-      await FirebaseAuth.instance
-          .sendPasswordResetEmail(email: _emailController.text.trim());
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Password reset email sent")),
-      );
-      Navigator.pop(context);
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: _email.text.trim());
+      if (mounted) {
+        showAuthMessage(context, 'If an account exists for this email, a reset link has been sent.');
+        Navigator.pop(context);
+      }
     } on FirebaseAuthException catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message ?? 'Error sending reset email')),
-      );
+      if (mounted) showAuthMessage(context, e.message ?? 'Could not send reset email.');
+    } catch (_) {
+      if (mounted) showAuthMessage(context, 'Something went wrong. Please try again.');
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _loading = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    final width = size.width;
-    final height = size.height;
-
-    // 🔑 Responsive scaling
-    double basePadding = width * 0.06;
-    double inputFontSize = width * 0.04;
-    double buttonFontSize = width * 0.045;
-    double titleFontSize = width * 0.12;
-    double logoSize = width * 0.18;
-
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Background Image
-          Image.asset("assets/images/background.jpeg", fit: BoxFit.cover),
-          Container(color: Colors.black.withOpacity(0.6)),
-
-          SafeArea(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.symmetric(
-                horizontal: basePadding,
-                vertical: height * 0.04,
-              ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: height * 0.9),
-                child: IntrinsicHeight(
-                  child: Column(
-                    children: [
-                      // Logo + Title
-                      Column(
-                        children: [
-                          Image.asset("assets/logo/bmw.png", height: logoSize),
-                          SizedBox(height: height * 0.015),
-                          Text(
-                            "Bmw Rentals",
-                            style: GoogleFonts.bebasNeue(
-                              fontSize: titleFontSize,
-                              color: Colors.blue,
-                              letterSpacing: 4,
-                            ),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: height * 0.06),
-
-                      // Info text
-                      Text(
-                        "Forgot your password?\nEnter your email to reset it.",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: inputFontSize,
-                        ),
-                      ),
-                      SizedBox(height: height * 0.03),
-
-                      // Email input
-                      TextField(
-                        controller: _emailController,
-                        style: TextStyle(color: Colors.white, fontSize: inputFontSize),
-                        decoration: InputDecoration(
-                          hintText: "Email",
-                          hintStyle: TextStyle(
-                            color: Colors.grey,
-                            fontSize: inputFontSize * 0.9,
-                          ),
-                          filled: true,
-                          fillColor: Colors.grey[900]?.withOpacity(0.7),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: height * 0.03),
-
-                      // Reset Button
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: _isLoading ? null : _resetPassword,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.blueAccent,
-                            padding: EdgeInsets.symmetric(
-                              vertical: height * 0.02,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          child: _isLoading
-                              ? const CircularProgressIndicator(color: Colors.white)
-                              : Text(
-                                  "Reset Password",
-                                  style: GoogleFonts.roboto(
-                                    fontSize: buttonFontSize,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                        ),
-                      ),
-
-                      SizedBox(height: 15.0),
-
-                      GestureDetector(
-                        onTap: () => Navigator.pop(context),
-                        child: Text(
-                          "Continue with Sign In",
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: inputFontSize,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AuthPageFrame(
+    title: 'Reset password', subtitle: 'Enter the email address linked to your account. We will send you a secure reset link.',
+    children: [
+      Form(key: _formKey, child: Column(children: [
+        AuthField(label: 'Email address', hint: 'you@example.com', controller: _email, keyboardType: TextInputType.emailAddress,
+          validator: (v) => v == null || !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim()) ? 'Enter a valid email address' : null),
+        const SizedBox(height: 10),
+        AuthPrimaryButton(label: 'Send reset link', loading: _loading, onPressed: _sendReset),
+      ])),
+    ],
+  );
 }
