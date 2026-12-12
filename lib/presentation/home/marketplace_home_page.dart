@@ -21,6 +21,7 @@ class _MarketplaceHomePageState extends State<MarketplaceHomePage> {
   final Set<String> savedCars = {};
   String category = 'All';
   bool wishlistOnly = false;
+  String sortOrder = 'Recommended';
   final categories = const ['All', 'Sedan', 'SUV', 'Coupe', 'Roadster', 'Wagon'];
 
   @override
@@ -51,7 +52,7 @@ class _MarketplaceHomePageState extends State<MarketplaceHomePage> {
             final textMatch = q.isEmpty || car.name.toLowerCase().contains(q) || car.bodyType.toLowerCase().contains(q);
             final typeMatch = category == 'All' || car.bodyType.toLowerCase() == category.toLowerCase();
             return textMatch && typeMatch && (!wishlistOnly || savedCars.contains(car.id));
-          }).toList();
+          }).toList()..sort((a, b) => sortOrder == 'Price: low to high' ? a.pricePerDay.compareTo(b.pricePerDay) : sortOrder == 'Price: high to low' ? b.pricePerDay.compareTo(a.pricePerDay) : 0);
           final featured = cars.where((car) => car.isAvailable).take(1).toList();
           return CustomScrollView(slivers: [
             SliverPadding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 8), sliver: SliverToBoxAdapter(child: Row(children: [
@@ -107,6 +108,17 @@ class _MarketplaceHomePageState extends State<MarketplaceHomePage> {
               ))),
               SliverPadding(padding: const EdgeInsets.fromLTRB(20, 22, 20, 10), sliver: SliverToBoxAdapter(child: Row(children: [
                 Expanded(child: Text(wishlistOnly ? 'Your wishlist' : 'Top deals', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: ink))),
+                PopupMenuButton<String>(
+                  tooltip: 'Sort vehicles',
+                  initialValue: sortOrder,
+                  onSelected: (value) => setState(() => sortOrder = value),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'Recommended', child: Text('Recommended')),
+                    PopupMenuItem(value: 'Price: low to high', child: Text('Price: low to high')),
+                    PopupMenuItem(value: 'Price: high to low', child: Text('Price: high to low')),
+                  ],
+                  icon: const Icon(Icons.swap_vert_rounded, color: ink),
+                ),
                 IconButton(onPressed: () => setState(() => wishlistOnly = !wishlistOnly), icon: Icon(wishlistOnly ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: wishlistOnly ? Colors.redAccent : ink)),
               ]))),
               if (filtered.isEmpty)
